@@ -191,6 +191,18 @@ class Apply(Case):
         self.assertEqual(self.apply('earn', '0').returncode, 1)
         self.assertEqual(self.saved()['xp']['total'], 170)
 
+    def test_a_record_keeps_its_own_indentation(self):
+        with open(self.path, 'w') as f:
+            json.dump(dict(record(xp={'total': 100}), changelog=[{'date': '2026-01-01', 'text': 'Made'}]), f, indent=2)
+            f.write('\n')
+        with open(self.path) as f:
+            before = f.read()
+        self.assertEqual(self.apply('earn', '10', '--date', '2026-02-01').returncode, 0)
+        with open(self.path) as f:
+            after = f.read()
+        self.assertEqual(after, json.dumps(json.loads(after), indent=2) + '\n')
+        self.assertEqual(len(after.split('\n')) - len(before.split('\n')), 4)    # the changelog line, nothing else
+
     def test_outside_the_career_costs_double_and_log_only_logs(self):
         self.write(record())
         r = self.apply('buy', '--skill', 'Tide Lore')

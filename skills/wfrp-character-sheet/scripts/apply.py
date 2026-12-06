@@ -52,7 +52,8 @@ the group decides what a difference means. --dry-run prints the same and writes 
 While a character is being created, start and initial set `xp.total` to the XP the creation steps
 gave (the build works it out from the creation rules), and options.py lists what creation still has
 to give. An imported record keeps `xp.spent` by hand (its history isn't known), so the price is added to
-it. The record is rewritten in place unless --out is given; nothing else in it changes.
+it. The record is rewritten in place unless --out is given, in its own indentation; nothing else in it
+changes.
 """
 import argparse, copy, datetime, json, os, sys
 
@@ -61,9 +62,17 @@ import build_character as bc  # noqa: E402
 from library import Library, cli  # noqa: E402
 
 
-def save(record, path):
+def indent_of(raw):
+    """The indentation a record was written with, so rewriting it changes only what changed."""
+    for line in raw.split("\n")[1:]:
+        if line.strip():
+            return len(line) - len(line.lstrip(" ")) or 1
+    return 1
+
+
+def save(record, path, indent=1):
     with open(path, "w", encoding="utf-8") as f:
-        json.dump(record, f, indent=1, ensure_ascii=False)
+        json.dump(record, f, indent=indent, ensure_ascii=False)
         f.write("\n")
 
 
@@ -263,7 +272,7 @@ def earn(record, lib, a):
             f"XP to spend: {before['xp']['current']} -> {after['xp']['current']}"]
     had = {d["id"] for d in before["differences"] + before["accepted"]}
     now = {d["id"] for d in after["differences"] + after["accepted"]}
-    said += [f"No longer differs: {d['text'].split('. ')[0]}." for d in before["differences"] + before["accepted"] if d["id"] not in now]
+    said += [f"No longer differs: {d['text'].split('. ')[0].rstrip('.')}." for d in before["differences"] + before["accepted"] if d["id"] not in now]
     said += [f"Differs from the rules: {d['text']} `{d['id']}`" for d in after["differences"] if d["id"] not in had]
     return new, said
 
@@ -309,7 +318,7 @@ def buy(record, lib, a):
         if d["id"] not in had: said.append(f"Accepted ({d['why']}): {d['text']}")
     now = {d["id"] for d in after["differences"] + after["accepted"]}
     for d in before["differences"] + before["accepted"]:
-        if d["id"] not in now: said.append(f"No longer differs: {d['text'].split('. ')[0]}.")
+        if d["id"] not in now: said.append(f"No longer differs: {d['text'].split('. ')[0].rstrip('.')}.")
     said += ["Note: " + n for n in after["notes"] if n not in before["notes"]]
     if line.get("specialisation") and "skill" in line:
         try:
@@ -381,10 +390,11 @@ def main():
     lib = Library(a.library, a.campaign)
     if a.cmd == "start":
         if os.path.exists(a.out or a.record): sys.exit(f"{a.out or a.record} exists already: start makes a new record")
-        record = None
+        record, indent = None, 1
     else:
         with open(a.record, encoding="utf-8") as f:
-            record = json.load(f)
+            raw = f.read()
+        record, indent = json.loads(raw), indent_of(raw)
     date = getattr(a, "date", None) or datetime.date.today().isoformat()
     if a.cmd in ("start", "initial", "points", "elder"):
         if a.cmd == "start": new, said = start(lib, a)
@@ -424,7 +434,7 @@ def main():
     if a.dry_run:
         print("(dry run: nothing written)")
     else:
-        save(new, a.out or a.record)
+        save(new, a.out or a.record, indent)
         print(f"written: {a.out or a.record}")
 
 
