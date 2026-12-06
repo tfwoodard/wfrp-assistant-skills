@@ -173,6 +173,24 @@ class Apply(Case):
         self.assertEqual(self.apply('buy', '--spell', 'Gl').returncode, 1)
         self.assertEqual(self.apply('buy', '--talent', 'Quick', '--how', 'talent').returncode, 1)
 
+    def test_xp_earned_in_play_adds_to_the_total_and_is_logged(self):
+        rec = record(xp={'total': 100, 'spent': 140})                      # owes 40, as an imported record can
+        self.write(rec)
+        r = self.apply('earn', '75', '--session', '3', '--date', '2026-02-01', '--notes', 'party short-term Ambition')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('Earned 75 XP (party short-term Ambition)', r.stdout)
+        self.assertIn('XP total: 100 -> 175', r.stdout)
+        self.assertIn('XP to spend: -40 -> 35', r.stdout)
+        self.assertIn('No longer differs', r.stdout)                       # no longer overspent
+        saved = self.saved()
+        self.assertEqual(saved['xp'], {'total': 175, 'spent': 140})
+        self.assertEqual(saved['changelog'][-1], {'date': '2026-02-01', 'session': 3, 'text': 'Earned 75 XP (party short-term Ambition)'})
+        r = self.apply('earn', '-5')
+        self.assertIn('Took back 5 XP', r.stdout)
+        self.assertEqual(self.saved()['xp']['total'], 170)
+        self.assertEqual(self.apply('earn', '0').returncode, 1)
+        self.assertEqual(self.saved()['xp']['total'], 170)
+
     def test_outside_the_career_costs_double_and_log_only_logs(self):
         self.write(record())
         r = self.apply('buy', '--skill', 'Tide Lore')

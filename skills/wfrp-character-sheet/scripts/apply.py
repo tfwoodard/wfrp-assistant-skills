@@ -36,6 +36,10 @@ Commands:
         (free: given in play, no XP; talent: one of the spells Petty Magic gives when it is taken;
         species, career: given at creation, checked against what the creation rules grant; elder:
         from an Elder's career in the Time given with --time)
+  earn XP [--session N] [--date YYYY-MM-DD] [--notes TEXT]
+                                              XP awarded in play, added to `xp.total` (a negative
+                                              number takes back XP given by mistake); --notes says
+                                              what it was for ("party short-term Ambition")
   log TEXT [--session N] [--date YYYY-MM-DD]   appends a changelog entry
 
 A purchase is added to the record's `advances` (the build prices it: never write the price), the
@@ -244,6 +248,26 @@ def elder(record, lib, a):
     return new, said
 
 
+def earn(record, lib, a):
+    """XP awarded in play: the total grows; what was spent stays as it was."""
+    if a.xp == 0: sys.exit("earn needs a number of XP other than 0")
+    if record.get("creating"): sys.exit("the character is still being made: creation sets the XP total (run finish first)")
+    before = bc.build(copy.deepcopy(record), lib)
+    new = copy.deepcopy(record)
+    xp = new.setdefault("xp", {})
+    xp["total"] = xp.get("total", 0) + a.xp
+    after = bc.build(copy.deepcopy(new), lib)
+    what = f"Earned {a.xp} XP" if a.xp > 0 else f"Took back {-a.xp} XP"
+    said = [what + (f" ({a.notes})" if a.notes else ""),
+            f"XP total: {before['xp']['total']} -> {after['xp']['total']}",
+            f"XP to spend: {before['xp']['current']} -> {after['xp']['current']}"]
+    had = {d["id"] for d in before["differences"] + before["accepted"]}
+    now = {d["id"] for d in after["differences"] + after["accepted"]}
+    said += [f"No longer differs: {d['text'].split('. ')[0]}." for d in before["differences"] + before["accepted"] if d["id"] not in now]
+    said += [f"Differs from the rules: {d['text']} `{d['id']}`" for d in after["differences"] if d["id"] not in had]
+    return new, said
+
+
 def buy(record, lib, a):
     line, name = line_for(a, lib)
     line["how"] = a.how
@@ -346,10 +370,12 @@ def main():
     el.add_argument("--born", required=True); el.add_argument("--career", action="append")
     pt = sub.add_parser("points")
     pt.add_argument("--fate", type=int, required=True); pt.add_argument("--resilience", type=int, required=True)
-    for p in (b, sub.add_parser("log")):
+    ea = sub.add_parser("earn")
+    ea.add_argument("xp", type=int)
+    for p in (b, sub.add_parser("log"), ea):
         p.add_argument("--session", type=int)
         p.add_argument("--date")
-    b.add_argument("--notes")
+    b.add_argument("--notes"); ea.add_argument("--notes")
     sub.choices["log"].add_argument("text")
     a = ap.parse_args()
     lib = Library(a.library, a.campaign)
@@ -386,6 +412,10 @@ def main():
         new.setdefault("changelog", []).append({"date": a.date or datetime.date.today().isoformat(),
                                                 **({"session": a.session} if a.session is not None else {}), "text": a.text})
         said = [f"Logged: {a.text}"]
+    elif a.cmd == "earn":
+        new, said = earn(record, lib, a)
+        new.setdefault("changelog", []).append({"date": date, **({"session": a.session} if a.session is not None else {}),
+                                                "text": said[0]})
     else:
         if a.count < 1: sys.exit("--count must be 1 or more")
         if (a.talent or a.spell) and a.count != 1: sys.exit("a talent or a spell is bought once at a time")

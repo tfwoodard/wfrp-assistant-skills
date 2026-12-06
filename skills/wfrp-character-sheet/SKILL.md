@@ -144,6 +144,10 @@ python3 scripts/apply.py <record>.json ... buy --spell "Dart"
    `--session` it was bought in. It writes the line into `advances` and the
    `changelog`; never write a price by hand. Then rebuild the sheet.
 
+XP the GM awards is `apply.py ... earn <XP> --session N --notes "<what for>"`
+(an Ambition, the session's award). It adds to `xp.total` and the changelog;
+never edit the total by hand. Then rebuild the sheet.
+
 Something given in play rather than bought is `--how free`, with `--notes`
 saying why. `apply.py ... log "<text>"` adds a changelog line for anything else.
 
