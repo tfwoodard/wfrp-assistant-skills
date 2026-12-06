@@ -292,7 +292,9 @@ def buy(record, lib, a):
     trial = bc.build(copy.deepcopy(new), lib)
     if a.how == "talent" and not a.spell: sys.exit("--how talent is for a spell that comes with Petty Magic")
     if a.how in ("species", "career") and a.spell: sys.exit(f"a spell isn't given by the {a.how} at creation")
-    paid = trial["xp"]["purchases"][-1] if a.how == "xp" and trial["xp"]["purchases"] else {}
+    # the purchases list advances first and spells after them, so find this one's own line
+    mine = (lambda p: "spell" in p) if a.spell else (lambda p: p.get("advance") == len(new["advances"]))
+    paid = next((p for p in reversed(trial["xp"]["purchases"]) if mine(p)), {}) if a.how == "xp" else {}
     price = paid.get("xp") if a.how == "xp" else 0
     said = [f"{name}" + (f" x{a.count}" if "count" in line and a.count != 1 else "") +
             (": " + ("given in play, no XP" if a.how == "free" else "comes with the talent, no XP" if a.how == "talent" else

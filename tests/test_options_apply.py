@@ -173,6 +173,17 @@ class Apply(Case):
         self.assertEqual(self.apply('buy', '--spell', 'Gl').returncode, 1)
         self.assertEqual(self.apply('buy', '--talent', 'Quick', '--how', 'talent').returncode, 1)
 
+    def test_an_advance_bought_after_a_spell_is_priced_as_itself(self):
+        rec = record(xp={'total': 500, 'spent': 0})
+        rec['advances'] += [{'talent': 'talents/lamp-magic', 'specialisation': 'Lamps', 'how': 'free'}]
+        self.write(rec)
+        self.assertIn('beam: 80 XP', self.apply('buy', '--spell', 'beam').stdout)
+        r = self.apply('buy', '--talent', 'Quick')                           # spells are priced after advances
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('Quick: 100 XP', r.stdout)
+        self.assertNotIn('xp-spent', r.stdout)
+        self.assertEqual(self.saved()['xp']['spent'], 180)
+
     def test_xp_earned_in_play_adds_to_the_total_and_is_logged(self):
         rec = record(xp={'total': 100, 'spent': 140})                      # owes 40, as an imported record can
         self.write(rec)
