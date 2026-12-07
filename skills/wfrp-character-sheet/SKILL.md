@@ -211,7 +211,9 @@ differences, what is to settle, what wasn't worked out), skills and talents on
 the first; weapons, armour, trappings, money, spells, ambitions (the
 character's, then the party's from `campaign.json`) and psychology on the
 second; and a page to mark in play: Wounds, Fortune and Resolve as boxes,
-Advantage, what the campaign notebook says to **Remember** now (the party's
+Advantage, a line for each Arcane Magic talent's **lore** with what all its
+spells add (the entry headed "The Lore of Light" for Arcane Magic (Hysh): the
+Wind is read as its Lore), what the campaign notebook says to **Remember** now (the party's
 notes and this character's own: layout §10), and every condition in play with
 boxes to count it (one box for a condition whose entry says `"stacks": false`,
 such as Prone), under the summary of how Conditions add up (the Multiple
@@ -221,14 +223,14 @@ or retired from the notebook, print the party's sheets again.
 
 Each spell and talent prints with a one-line summary of what it does, from its entry's
 `summary`, with any bonus it names in the character's own numbers ("heals 12
-Wounds"); so does each condition on the play page. The script says how many are
+Wounds"); so does each lore and condition on the play page. The script says how many are
 still owed, and
 
 ```
 python3 scripts/summaries_owed.py <record>.json --library <root> --campaign <slug>
 ```
 
-lists each: a talent, spell or condition in play whose entry has no summary, or a
+lists each: a talent, spell, lore or condition in play whose entry has no summary, or a
 talent with summaries for other specialisations but not the one taken. With each
 come the entry's file, its citation, the command to set it, and the entry's text.
 Write one line in your own words, never the book's sentences; say who makes

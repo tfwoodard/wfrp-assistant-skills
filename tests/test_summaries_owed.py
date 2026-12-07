@@ -62,6 +62,24 @@ class Owed(unittest.TestCase):
         self.assertNotIn(('spell', 'Glow'), got)
         self.assertIn(('condition', 'Soaked'), got)
 
+    def test_a_lore_without_a_summary_is_owed(self):
+        rules = os.path.join(self.root, 'library-data', 'rules')
+        lore = {'slug': 'the-lore-of-lamps', 'name': 'The Lore of Lamps', 'source': 'LAMP', 'chapter': 'ch2',
+                'section': 'The Lore of Lamps', 'page': 40, 'kind': 'glossary'}
+        with open(os.path.join(rules, 'the-lore-of-lamps.json'), 'w') as f:
+            json.dump(dict(lore, fields={'kind': 'glossary'}, content=[para('Wicks catch.')]), f)
+        with open(os.path.join(rules, '_index.json')) as f: idx = json.load(f)
+        with open(os.path.join(rules, '_index.json'), 'w') as f: json.dump(idx + [lore], f)
+        self.rec['advances'].append({'talent': 'talents/lamp-magic', 'specialisation': 'Lamps', 'how': 'free'})
+        self.assertIn(('lore', 'The Lore of Lamps'), self.owed())
+        with open(self.rp, 'w') as f: json.dump(self.rec, f)
+        r = subprocess.run([sys.executable, os.path.join(SCRIPTS, 'summaries_owed.py'), self.rp, '--library', self.root,
+                            '--campaign', 'rock', '--no-text'], capture_output=True, text=True)
+        self.assertIn('lores 1', r.stdout)
+        subprocess.run([sys.executable, SET, self.entry('rules', 'the-lore-of-lamps'), '--summary', 'Wicks catch.'],
+                       check=True, capture_output=True)
+        self.assertNotIn(('lore', 'The Lore of Lamps'), self.owed())
+
     def test_the_listing_gives_the_file_the_command_and_the_text(self):
         r = subprocess.run([sys.executable, os.path.join(SCRIPTS, 'summaries_owed.py'), self.rp, '--library', self.root,
                             '--campaign', 'rock'], capture_output=True, text=True)

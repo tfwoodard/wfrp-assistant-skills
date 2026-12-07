@@ -10,6 +10,8 @@ This lists them:
   - each talent the character has whose entry has no summary, or has summaries for some
     specialisations (`summaries`) but not for the one this character took;
   - each spell the character knows whose entry has no summary;
+  - the lore of each Arcane Magic talent ("The Lore of Light" for Arcane Magic (Hysh)) whose entry
+    has no summary of what all its spells add;
   - each condition in play (common to the table, on every sheet) whose entry has no summary.
 
 For each it gives the entry's file, its citation, the set_formulas.py command to set the summary
@@ -34,7 +36,7 @@ def entry_file(lib, ref):
 
 
 def owed(m, lib):
-    """[{kind, name, ref, spec, why}] in the sheet's order: talents, spells, conditions."""
+    """[{kind, name, ref, spec, why}] in the sheet's order: talents, spells, lores, conditions."""
     out, seen = [], set()
 
     def add(kind, name, ref, spec, why):
@@ -60,6 +62,9 @@ def owed(m, lib):
     for s in m.get("spells", []):
         if not s.get("summary"):
             add("spell", s["name"], s["ref"], None, "no summary")
+    for x in m.get("lores", []):
+        if x.get("ref") and not x.get("summary"):
+            add("lore", x["name"], x["ref"], None, f"no summary (printed on the play page for {x['talent']})")
     for c in character_pdf.conditions_in_play(lib):
         if not c.get("summary"):
             add("condition", c["name"], c["ref"], None, "no summary")
@@ -83,10 +88,10 @@ def main(argv=None):
     items = owed(m, lib)
     who = m.get("name") or m.get("slug") or "the character"
     if not items:
-        print(f"Every talent, spell and condition on {who}'s sheet has its summary.")
+        print(f"Every talent, spell, lore and condition on {who}'s sheet has its summary.")
         return 0
     counts = ", ".join(f"{k}s {n}" for k, n in
-                       ((k, sum(1 for i in items if i["kind"] == k)) for k in ("talent", "spell", "condition", "rule")) if n)
+                       ((k, sum(1 for i in items if i["kind"] == k)) for k in ("talent", "spell", "lore", "condition", "rule")) if n)
     print(f"{len(items)} summaries to write for {who}'s sheet ({counts}). Write each in your own words, show it to the "
           "Librarian beside the entry's text, and set it once approved.")
     titles = bc.chapter_titles(lib)
