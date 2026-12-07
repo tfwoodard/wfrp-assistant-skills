@@ -235,7 +235,9 @@ talent with summaries for other specialisations but not the one taken. With each
 come the entry's file, its citation, the command to set it, and the entry's text.
 Write one line in your own words, never the book's sentences; say who makes
 every Test it names ("if you pass…", "if the target passes…"); name bonuses in
-full ("Willpower Bonus yards") so they print as numbers. Show it to the
+full ("Willpower Bonus yards", "your Intelligence Bonus") so they print as
+numbers, and someone else's as theirs ("the target's Toughness Bonus") so it
+stays words. Show it to the
 Librarian beside the text, and once approved set it with wfrp-import's
 `set_formulas.py <entry>.json --summary "..."` (`--specialisation` for one
 specialisation's). Upload the entry's `.json` and `.md` as after any library
