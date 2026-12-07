@@ -17,7 +17,8 @@ ambitions (the character's, then the party's name, members and ambitions), psych
 Time of birth, earlier careers and burdens (these follow on from the first page, so no page is left
 nearly empty); (3) a page of its own to mark in play: Wounds, Fortune, Resolve and Corruption as
 boxes, Advantage (a tally at +10 each, or one box where a house rule sets `"advantage": "on-off"`),
-and every condition in play with boxes to count it (six, or one for a condition whose entry says `"stacks": false`),
+a line for each Arcane Magic talent's lore with the summary of what all its spells add (from the
+entry headed "The Lore of <Lore>"), the campaign notebook's current notes, and every condition in play with boxes to count it (six, or one for a condition whose entry says `"stacks": false`),
 under the summary of the rule for how Conditions add up (Multiple Conditions). Nothing is printed on a filled background, to
 save ink: a box already marked (a Wound taken, Fortune spent) shows a cross. Accepted differences, house rules and
 what rules add are on the markdown sheet (build_character.py --md), not the printed one.
@@ -236,7 +237,8 @@ def page_two(m):
 
 def page_play(m, conditions=(), combining=None):
     """A page to mark during a session: Wounds, Fortune and Resolve as boxes (those already taken or
-    spent filled in), and each condition in play with boxes to count it."""
+    spent filled in), a line for each lore the character casts (what all its spells add), and each
+    condition in play with boxes to count it."""
     w, f, r, st = m["wounds"], m["fate"], m["resilience"], m.get("state") or {}
     out = [f'<div class="head"><div><h1>{e(m.get("name") or m.get("slug"))}</h1><div class="what">In play</div></div></div>']
     def row(label, n, filled, note=""):
@@ -255,6 +257,12 @@ def page_play(m, conditions=(), combining=None):
     else:
         out.append("<h2>Advantage</h2>" + f'<div class="trk"><span class="lab">Advantage <span class="cite">+10 each</span></span>{boxes(10)}'
                    f'<span class="cite">&nbsp;{e(adv.get("cite") or "")}</span></div>')
+    if m.get("lores"):                      # what every spell of each lore the character casts adds
+        out.append("<h2>Lores</h2>" + "".join(
+            f'<div class="note"><b>{e(x["name"])}</b> <span class="cite">{e(x["talent"])}</span> '
+            + (e(x["summary"]) if x.get("summary") else "<i>No summary yet: read the entry.</i>")
+            + (f' <span class="cite">{e(short(x["cite"]))}</span>' if x.get("cite") else "") + "</div>"
+            for x in m["lores"]))
     if m.get("remember"):                   # the campaign notebook's current notes: the party's, then this character's
         out.append("<h2>Remember</h2><div class='flow'>" + "".join(
             f'<div class="note"><b>{e(n["name"])}</b> <span class="cite">{e(n["kind"])}</span> {e(n["text"])}</div>'

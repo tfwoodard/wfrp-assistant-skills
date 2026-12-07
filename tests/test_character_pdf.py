@@ -73,6 +73,32 @@ class Sheet(unittest.TestCase):
         self.assertIn('Lights a lamp 7 yards off', html)
         self.assertIn('No summary yet', html)
 
+    def test_each_arcane_magic_lore_prints_on_the_play_page(self):
+        import json
+        rules = os.path.join(self.root, 'library-data', 'rules')
+        lore = {'slug': 'the-lore-of-lamps', 'name': 'The Lore of Lamps', 'source': 'LAMP', 'chapter': 'ch2',
+                'section': 'The Lore of Lamps', 'page': 40, 'kind': 'glossary'}
+        with open(os.path.join(rules, 'the-lore-of-lamps.json'), 'w') as f:
+            json.dump(dict(lore, fields={'kind': 'glossary', 'summary': 'Every spell also lights a wick Willpower Bonus yards off.'},
+                           content=[{'type': 'paragraph', 'text': 'Wicks catch.'}]), f)
+        with open(os.path.join(rules, '_index.json')) as f: idx = json.load(f)
+        with open(os.path.join(rules, '_index.json'), 'w') as f: json.dump(idx + [lore], f)
+        r = record()
+        r['advances'] += [{'talent': 'talents/lamp-magic', 'specialisation': s, 'how': 'free'} for s in ('Lamps', 'Hysh')]
+        m = bc.build(r, Library(self.root, 'rock'))
+        self.assertEqual([(x['talent'], x['name'], x['summary']) for x in m['lores']],
+                         [('Arcane Magic (Hysh)', 'Lore of Light', None),           # the Wind read as its Lore
+                          ('Arcane Magic (Lamps)', 'The Lore of Lamps', 'Every spell also lights a wick 3 yards off.')])
+        self.assertTrue(any("no entry called 'The Lore of Light'" in n for n in m['notes']))
+        play = character_pdf.document(m)
+        play = play[play.index('class="page new play"'):]
+        self.assertIn('<h2>Lores</h2>', play)
+        self.assertIn('Every spell also lights a wick 3 yards off.', play)
+        self.assertIn('Arcane Magic (Hysh)', play)
+        self.assertIn('No summary yet', play)
+        self.assertIn('## Lores', bc.markdown(m))
+        self.assertNotIn('<h2>Lores</h2>', character_pdf.document(self.model()))   # no Arcane Magic, no lores
+
     def test_talents_print_with_their_summary(self):
         import json
         p = os.path.join(self.root, 'library-data', 'talents', 'far-sight.json')

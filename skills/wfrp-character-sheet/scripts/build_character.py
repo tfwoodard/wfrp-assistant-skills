@@ -319,6 +319,8 @@ class Builder:
         m["talents"] = self.talents()
         m["skills"] = self.skills()
         m["spells"] = self.spells(m["talents"])
+        lores = self.lores(m["talents"])
+        if lores: m["lores"] = lores
         m["trappings"], m["armour"], m["encumbrance"] = self.trappings()
         m["xp"] = self.xp()
         m["creation"] = self.creation()
@@ -672,7 +674,8 @@ class Builder:
             # the summary every character gets, then the one for the specialisation this one took
             own = next((v for k, v in (f.get("summaries") or {}).items() if spec and norm(k) == norm(spec)), None)
             summary = " ".join(x for x in (f.get("summary"), own) if x) or None
-            out.append({"name": name, "ref": ref, "times": g["times"], "max": mx, "max_text": f.get("max"),
+            out.append({"name": name, "ref": ref, **({"specialisation": spec} if spec else {}),
+                        "times": g["times"], "max": mx, "max_text": f.get("max"),
                         "tests": f.get("tests"), "cite": self.cite(ref) if e else "",
                         "summary": self.resolve(summary, bonuses_only=True),
                         **({"added_by": self.lib.added_by(ref)} if self.lib.added_by(ref) else {})})
@@ -785,6 +788,33 @@ class Builder:
         price = prices.get(band, prices[top] + step * (band - top))
         by, _ = self.scale("spell_cost")
         return int(-(-price * by // 1))                         # a part of an XP is rounded up
+
+    LORE_NAMES = ("The Lore of {}", "Lore of {}")     # how the books head a lore's own section
+
+    def lores(self, talents):
+        """Each Arcane Magic talent's lore: the entry the books head "The Lore of <Lore>" (the Wind's
+        name read as its Lore's: "Hysh" is "Light"), with its summary of what every spell of that lore
+        adds, for the play page: [{talent, lore, name, ref, cite, summary}]."""
+        out = []
+        for t in talents:
+            spec = t.get("specialisation")
+            if not spec or norm(t["name"].split(" (")[0]) != "arcane magic": continue
+            lore = WINDS.get(norm(spec), norm(spec)).title()
+            ref = next((r for r in (self.lib.find("rules", n.format(lore)) for n in self.LORE_NAMES) if r), None)
+            if not ref:
+                self.note(f"{t['name']}: the library has no entry called {self.LORE_NAMES[0].format(lore)!r}, so the play page "
+                          f"names the lore without what its spells add.")
+                out.append({"talent": t["name"], "lore": lore, "name": f"Lore of {lore}", "ref": None, "cite": "", "summary": None})
+                continue
+            ref, e = self.entry(ref, "Lore")
+            if not e: continue
+            f = e.get("fields", {})
+            out.append({"talent": t["name"], "lore": lore, "name": e["name"], "ref": ref, "cite": self.cite(ref),
+                        "summary": self.resolve(f.get("summary"), bonuses_only=True)})
+            if not f.get("summary"):
+                self.note(f"{e['name']} has no summary yet for the printed sheet: write one in your own words on its entry "
+                          f"(set_formulas.py --summary) {self.cite(ref)}.")
+        return out
 
     def spells(self, talents):
         out, self.spell_purchases, self.spells_unpriced = [], [], False
@@ -1735,6 +1765,9 @@ def markdown(m):
     L += [f"| {t['name']} | {t['times']} | {t['max'] if t['max'] is not None else '–'} | {t['tests'] or ''} | {t['cite']} |" for t in m["talents"]]
     if any(t.get("summary") for t in m["talents"]):
         L += [""] + [f"- **{t['name']}**: {t['summary']}" for t in m["talents"] if t.get("summary")]
+    if m.get("lores"):
+        L += ["", "## Lores"] + [f"- **{x['name']}** ({x['talent']}): {x['summary'] or 'no summary yet: read the entry'}"
+                                  + (f" {x['cite']}" if x.get("cite") else "") for x in m["lores"]]
     if m["spells"]:
         L += ["", "## Spells", "| Spell | Lore | CN | Range | Target | Duration | |", "|---|---|---|---|---|---|---|"]
         L += [f"| {s['name']} | {s['lore'] or s['kind']} | {s['cn']} | {s['range']} | {s['target']} | {s['duration']} | {s['cite']} |" for s in m["spells"]]
