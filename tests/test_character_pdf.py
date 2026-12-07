@@ -99,6 +99,17 @@ class Sheet(unittest.TestCase):
         self.assertIn('## Lores', bc.markdown(m))
         self.assertNotIn('<h2>Lores</h2>', character_pdf.document(self.model()))   # no Arcane Magic, no lores
 
+    def test_only_the_characters_own_bonuses_become_numbers(self):
+        p = os.path.join(self.root, 'library-data', 'spells', 'glow.json')
+        import json
+        with open(p) as f: e = json.load(f)
+        e['fields']['summary'] = ("Damage equal to your Willpower Bonus, ignoring the target's Toughness Bonus; "
+                                  "they Test against their Willpower Bonus, its Toughness Bonus too.")
+        with open(p, 'w') as f: json.dump(e, f)
+        m = bc.build(record(spells=[{'ref': 'spells/glow', 'how': 'free'}]), Library(self.root, 'rock'))
+        self.assertEqual(m['spells'][0]['summary'], "Damage equal to 3, ignoring the target's Toughness Bonus; "
+                                                    "they Test against their Willpower Bonus, its Toughness Bonus too.")
+
     def test_talents_print_with_their_summary(self):
         import json
         p = os.path.join(self.root, 'library-data', 'talents', 'far-sight.json')

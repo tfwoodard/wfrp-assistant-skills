@@ -31,6 +31,8 @@ CHAR_NAME = {"WS": "Weapon Skill", "BS": "Ballistic Skill", "S": "Strength", "T"
              "WP": "Willpower", "Fel": "Fellowship"}
 NAME_CHAR = {norm(v): k for k, v in CHAR_NAME.items()}
 BONUS = {c + "B": c for c in CHARS}                       # SB, TB, WPB ... as the books abbreviate them
+# words that make the characteristic after them someone else's: "the target's Toughness Bonus", "their Willpower"
+OTHERS = re.compile(r"\b(?:target|targets|opponent|opponents|enemy|enemies|attacker|victim|creature)['’]s?\s+$|\b(?:their|its|his|her)\s+$", re.I)
 LOCATIONS = ("Head", "Left Arm", "Right Arm", "Body", "Left Leg", "Right Leg")
 # the eight winds and the lores they are (the Rulebook's magic chapter names both)
 WINDS = {"hysh": "light", "chamon": "metal", "ghyran": "life", "azyr": "heavens", "ulgu": "shadows",
@@ -743,14 +745,16 @@ class Builder:
         return {"basic": sorted(basic, key=lambda r: r["name"]), "advanced": sorted(advanced, key=lambda r: r["name"])}
 
     def resolve(self, text, bonuses_only=False):
-        """"Willpower Bonus yards" -> "7 yards", with this character's numbers. bonuses_only leaves a
-        characteristic named on its own ("a Fellowship Test") as it is."""
+        """"Willpower Bonus yards" -> "7 yards" and "your Intelligence Bonus" -> "6", with this
+        character's numbers. bonuses_only leaves a characteristic named on its own ("a Fellowship
+        Test") as it is, and one that is someone else's ("the target's Toughness Bonus") is never a number."""
         if not isinstance(text, str): return text
         def sub(m):
-            c = NAME_CHAR[norm(m.group(1))]
-            if bonuses_only and not m.group(2): return m.group(0)
-            return str(self.names[c + "B"] if m.group(2) else self.names[c])
-        out = re.sub(r"\b(%s)(\s+Bonus)?\b" % "|".join(CHAR_NAME.values()), sub, text)
+            c = NAME_CHAR[norm(m.group(2))]
+            if bonuses_only and not m.group(3): return m.group(0)
+            if OTHERS.search(text[:m.start()]): return m.group(0)       # the target's Toughness Bonus isn't this character's
+            return str(self.names[c + "B"] if m.group(3) else self.names[c])
+        out = re.sub(r"\b(your\s+)?(%s)(\s+Bonus)?\b" % "|".join(CHAR_NAME.values()), sub, text)
         if bonuses_only and out != text:              # "5 + 7 Wounds" -> "12 Wounds"; "7 + SL" stays
             while True:
                 new = re.sub(r"(?<![\w+–-])(\d+) \+ (\d+)(?![\w])", lambda m: str(int(m.group(1)) + int(m.group(2))), out, count=1)
